@@ -1,98 +1,240 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Platform, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import TaskCard from '../components/TaskCard';
+import TaskForm from '../components/TaskForm';
+
+type Task = {
+  id: string;
+  title: string;
+  done: boolean;
+  createdAt: number;
+};
+
+const seedTasks: Task[] = [
+  { id: 'seed-1', title: 'Review project requirements', done: false, createdAt: 1 },
+  { id: 'seed-2', title: 'Sketch the task list layout', done: false, createdAt: 2 },
+  { id: 'seed-3', title: 'Submit the activity on time', done: false, createdAt: 3 },
+];
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [tasks, setTasks] = useState<Task[]>(seedTasks);
+  const intro = useRef(new Animated.Value(0)).current;
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  useEffect(() => {
+    Animated.timing(intro, {
+      toValue: 1,
+      duration: 420,
+      useNativeDriver: true,
+    }).start();
+  }, [intro]);
+
+  const remainingCount = useMemo(() => tasks.filter((task) => !task.done).length, [tasks]);
+
+  const handleAddTask = (title: string) => {
+    const nextTask: Task = {
+      id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      title,
+      done: false,
+      createdAt: Date.now(),
+    };
+    setTasks((prev) => [nextTask, ...prev]);
+  };
+
+  const handleToggleTask = (id: string) => {
+    setTasks((prev) =>
+      prev.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+    );
+  };
+
+  const handleDeleteTask = (id: string) => {
+    setTasks((prev) => prev.filter((task) => task.id !== id));
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.backgroundLayer}>
+        <View style={styles.blobPrimary} />
+        <View style={styles.blobSecondary} />
+        <View style={styles.blobAccent} />
+      </View>
+      <Animated.View
+        style={[
+          styles.container,
+          {
+            opacity: intro,
+            transform: [
+              {
+                translateY: intro.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [12, 0],
+                }),
+              },
+            ],
+          },
+        ]}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Task Tracker</Text>
+          <Text style={styles.subtitle}>Stay crisp, stay on track.</Text>
+        </View>
+        <TaskForm onAddTask={handleAddTask} />
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Today</Text>
+          <Text style={styles.sectionMeta}>{remainingCount} left</Text>
+        </View>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}>
+          {tasks.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>All clear</Text>
+              <Text style={styles.emptyText}>Add a task to get the momentum going.</Text>
+            </View>
+          ) : (
+            tasks.map((task, index) => (
+              <TaskCard
+                key={task.id}
+                title={task.title}
+                completed={task.done}
+                index={index}
+                onToggle={() => handleToggleTask(task.id)}
+                onDelete={() => handleDeleteTask(task.id)}
+              />
+            ))
+          )}
+        </ScrollView>
+      </Animated.View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F7F2E9',
+  },
+  backgroundLayer: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  blobPrimary: {
+    position: 'absolute',
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: '#F1DCC6',
+    top: -80,
+    left: -40,
+    opacity: 0.8,
+  },
+  blobSecondary: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: '#D9E6E1',
+    bottom: 40,
+    right: -50,
+    opacity: 0.7,
+  },
+  blobAccent: {
+    position: 'absolute',
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: '#F3C9B7',
+    top: 220,
+    right: 20,
+    opacity: 0.7,
+  },
+  container: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+  },
+  header: {
+    marginBottom: 18,
+  },
+  title: {
+    fontSize: 34,
+    color: '#2D2520',
+    fontFamily: Platform.select({
+      ios: 'Georgia',
+      android: 'serif',
+      default: 'Georgia',
+    }),
+    letterSpacing: 0.6,
+  },
+  subtitle: {
+    marginTop: 6,
+    fontSize: 16,
+    color: '#5A4A3B',
+    fontFamily: Platform.select({
+      ios: 'AvenirNext-Regular',
+      android: 'serif',
+      default: 'Avenir Next',
+    }),
+  },
+  sectionHeader: {
+    marginTop: 22,
+    marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  sectionTitle: {
+    fontSize: 18,
+    color: '#2D2520',
+    fontFamily: Platform.select({
+      ios: 'AvenirNext-DemiBold',
+      android: 'serif',
+      default: 'Avenir Next',
+    }),
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  sectionMeta: {
+    fontSize: 13,
+    textTransform: 'uppercase',
+    letterSpacing: 1.2,
+    color: '#7A6A58',
+    fontFamily: Platform.select({
+      ios: 'AvenirNext-Medium',
+      android: 'serif',
+      default: 'Avenir Next',
+    }),
+  },
+  scroll: {
+    flex: 1,
+  },
+  listContent: {
+    gap: 12,
+    paddingBottom: 30,
+  },
+  emptyState: {
+    padding: 24,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E9DCCD',
+    backgroundColor: '#FFF7EF',
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    color: '#2D2520',
+    fontFamily: Platform.select({
+      ios: 'Georgia',
+      android: 'serif',
+      default: 'Georgia',
+    }),
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#6B5A4C',
+    textAlign: 'center',
+    fontFamily: Platform.select({
+      ios: 'AvenirNext-Regular',
+      android: 'serif',
+      default: 'Avenir Next',
+    }),
   },
 });
